@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="DM II + HTA patient analysis dashboard - age, gender, residence and diagnosis breakdown.">
+<title>DM II + HTA Patient Dashboard</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #f9f9f7; }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]) body { background: #0d0d0d; }
+  }
+</style>
+</head>
+<body>
+
+<style>
+  .viz-root {
+    color-scheme: light;
+    --surface-1:      #fcfcfb;
+    --surface-2:      #ffffff;
+    --page:           #f9f9f7;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --muted:          #898781;
+    --grid:           #e1e0d9;
+    --baseline:       #c3c2b7;
+    --border:         rgba(11,11,11,0.10);
+    --s1: #2a78d6; /* blue   */
+    --s2: #eb6834; /* orange */
+    --s3: #1baf7a; /* aqua   */
+    --s4: #eda100; /* yellow */
+    --s5: #e87ba4; /* magenta*/
+    --s6: #4a3aa7; /* violet */
+    --tile-1-bg: #eaf1fb;
+    --tile-2-bg: #fdece4;
+    --tile-3-bg: #e6f7f0;
+    --tile-4-bg: #fdf3e0;
+    --tooltip-bg: #ffffff;
+    --tooltip-border: rgba(11,11,11,0.14);
+    --tooltip-shadow: rgba(11,11,11,0.20);
+    --hover-ring: rgba(11,11,11,0.32);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --surface-1:      #1a1a19;
+      --surface-2:      #212120;
+      --page:           #0d0d0d;
+      --text-primary:   #ffffff;
+      --text-secondary: #c3c2b7;
+      --muted:          #898781;
+      --grid:           #2c2c2a;
+      --baseline:       #383835;
+      --border:         rgba(255,255,255,0.10);
+      --s1: #3987e5;
+      --s2: #d95926;
+      --s3: #199e70;
+      --s4: #c98500;
+      --s5: #d55181;
+      --s6: #9085e9;
+      --tile-1-bg: #16233a;
+      --tile-2-bg: #33201a;
+      --tile-3-bg: #12281f;
+      --tile-4-bg: #332a13;
+      --tooltip-bg: #34342f;
+      --tooltip-border: rgba(255,255,255,0.28);
+      --tooltip-shadow: rgba(0,0,0,0.55);
+      --hover-ring: rgba(255,255,255,0.65);
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --surface-1:      #1a1a19;
+    --surface-2:      #212120;
+    --page:           #0d0d0d;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --muted:          #898781;
+    --grid:           #2c2c2a;
+    --baseline:       #383835;
+    --border:         rgba(255,255,255,0.10);
+    --s1: #3987e5;
+    --s2: #d95926;
+    --s3: #199e70;
+    --s4: #c98500;
+    --s5: #d55181;
+    --s6: #9085e9;
+    --tile-1-bg: #16233a;
+    --tile-2-bg: #33201a;
+    --tile-3-bg: #12281f;
+    --tile-4-bg: #332a13;
+    --tooltip-bg: #34342f;
+    --tooltip-border: rgba(255,255,255,0.28);
+    --tooltip-shadow: rgba(0,0,0,0.55);
+    --hover-ring: rgba(255,255,255,0.65);
+  }
+
+  .viz-root {
+    background: var(--page);
+    color: var(--text-primary);
+    font-family: system-ui, -apple-system, "Segoe UI", "Khmer OS", "Leelawadee UI", sans-serif;
+    min-height: 100vh;
+    padding: 28px 20px 64px;
+    box-sizing: border-box;
+  }
+  * { box-sizing: border-box; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+
+  .hero { margin-bottom: 24px; }
+  .hero h1 { font-size: 22px; font-weight: 700; margin: 0 0 4px; }
+  .hero p { margin: 0; color: var(--text-secondary); font-size: 13.5px; }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 480px) { .kpi-grid { grid-template-columns: 1fr; } }
+
+  .kpi {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .kpi .label { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+  .kpi .value { font-size: 28px; font-weight: 700; color: var(--text-primary); font-variant-numeric: proportional-nums; }
+  .kpi .sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .kpi.accent-1 { background: var(--tile-1-bg); }
+  .kpi.accent-2 { background: var(--tile-2-bg); }
+  .kpi.accent-3 { background: var(--tile-3-bg); }
+  .kpi.accent-4 { background: var(--tile-4-bg); }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 18px 14px;
+  }
+  .card h2 { font-size: 14.5px; font-weight: 700; margin: 0 0 2px; }
+  .card .card-sub { font-size: 11.5px; color: var(--muted); margin: 0 0 14px; }
+
+  /* bar chart (vertical columns) */
+  .colchart { display: flex; align-items: flex-end; gap: 10px; height: 190px; padding: 0 2px; position: relative; }
+  .colchart .gridline { position: absolute; left: 0; right: 0; height: 1px; background: var(--grid); }
+  .col-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; position: relative; }
+  .col-bar {
+    width: 100%; max-width: 26px;
+    border-radius: 4px 4px 0 0;
+    background: var(--s1);
+    position: relative;
+    cursor: pointer;
+    transition: filter .12s ease;
+  }
+  .col-bar:hover, .col-bar:focus-visible { filter: brightness(1.12); outline: none; box-shadow: 0 0 0 2px var(--hover-ring); }
+  .col-cap { font-size: 10.5px; color: var(--text-secondary); margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+  .col-label { font-size: 10.5px; color: var(--muted); margin-top: 8px; text-align: center; }
+
+  /* grouped bar */
+  .col-group { display: flex; gap: 3px; align-items: flex-end; height: 100%; width: 100%; justify-content: center; }
+  .col-group .col-bar { max-width: 14px; }
+
+  /* horizontal bar chart */
+  .hbar-row { display: grid; grid-template-columns: 108px 1fr 46px; align-items: center; gap: 8px; margin-bottom: 9px; }
+  .hbar-row .hlabel { font-size: 12px; color: var(--text-secondary); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hbar-track { background: var(--grid); border-radius: 4px; height: 16px; position: relative; overflow: hidden; }
+  .hbar-fill { height: 100%; border-radius: 4px; background: var(--s3); cursor: pointer; transition: filter .12s ease; }
+  .hbar-fill:hover, .hbar-fill:focus-visible { filter: brightness(1.1); outline: none; box-shadow: inset 0 0 0 2px var(--hover-ring); }
+  .hbar-val { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+  /* donut */
+  .donut-wrap { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+  .donut-wrap svg { flex-shrink: 0; }
+  .donut-center-val { font-size: 20px; font-weight: 700; fill: var(--text-primary); }
+  .donut-center-lbl { font-size: 9.5px; fill: var(--muted); }
+  .legend { display: flex; flex-direction: column; gap: 8px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-secondary); cursor: default; }
+  .legend-swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+  .legend-item b { color: var(--text-primary); font-variant-numeric: tabular-nums; margin-left: 2px; }
+
+  /* tooltip */
+  .viz-tooltip {
+    position: fixed;
+    pointer-events: none;
+    background: var(--tooltip-bg);
+    border: 1px solid var(--tooltip-border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 12px;
+    box-shadow: 0 6px 20px var(--tooltip-shadow);
+    z-index: 1000;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .06s linear;
+    max-width: 220px;
+  }
+  .viz-tooltip.show { opacity: 1; visibility: visible; }
+  .viz-tooltip .tt-title { font-weight: 700; color: var(--text-primary); margin-bottom: 2px; }
+  .viz-tooltip .tt-row { display: flex; justify-content: space-between; gap: 10px; color: var(--text-secondary); }
+  .viz-tooltip .tt-row b { color: var(--text-primary); }
+
+  details.table-toggle { margin-top: 12px; }
+  details.table-toggle summary {
+    cursor: pointer; font-size: 12px; color: var(--text-secondary);
+    list-style: none; user-select: none;
+  }
+  details.table-toggle summary::-webkit-details-marker { display: none; }
+  details.table-toggle summary::before { content: "▸ "; }
+  details.table-toggle[open] summary::before { content: "▾ "; }
+  table.data-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+  table.data-table th, table.data-table td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); }
+  table.data-table th { color: var(--muted); font-weight: 600; }
+  table.data-table td:not(:first-child), table.data-table th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .footnote { color: var(--muted); font-size: 11px; margin-top: 26px; line-height: 1.6; }
+</style>
+
+<div class="viz-root">
+  <div class="wrap">
+    <div class="hero">
+      <h1>ការវិភាគអ្នកជំងឺ DM II + HTA (ខែមករា–មីនា ២០២៦)</h1>
+      <p>DM II + HTA Patient Analysis — Age · Gender · Residence · Diagnosis, from 3 months of clinic records</p>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi accent-1">
+        <div class="label">ចំនួនអ្នកជំងឺសរុប · Total patients</div>
+        <div class="value" id="kpi-patients">—</div>
+        <div class="sub" id="kpi-visits-sub">—</div>
+      </div>
+      <div class="kpi accent-2">
+        <div class="label">អាយុមធ្យម · Average age</div>
+        <div class="value" id="kpi-age">—</div>
+        <div class="sub" id="kpi-age-sub">—</div>
+      </div>
+      <div class="kpi accent-3">
+        <div class="label">ភេទស្រី · Female</div>
+        <div class="value" id="kpi-female">—</div>
+        <div class="sub" id="kpi-female-sub">—</div>
+      </div>
+      <div class="kpi accent-4">
+        <div class="label">ខេត្ត/រាជធានីគ្របដណ្តប់ · Provinces reached</div>
+        <div class="value" id="kpi-provinces">—</div>
+        <div class="sub" id="kpi-provinces-sub">—</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>ក្រុមអាយុអ្នកជំងឺ · Patients by age group</h2>
+        <p class="card-sub">ចំនួនអ្នកជំងឺក្នុងក្រុមអាយុនីមួយៗ (Count of patients per age band)</p>
+        <div class="colchart" id="chart-age"></div>
+        <details class="table-toggle"><summary>មើលជាតារាង · View data table</summary><div id="table-age"></div></details>
+      </div>
+
+      <div class="card">
+        <h2>ការបែងចែកតាមភេទ · Gender split</h2>
+        <p class="card-sub">សមាមាត្រអ្នកជំងឺស្រី និងប្រុស (Share of female vs male patients)</p>
+        <div class="donut-wrap">
+          <svg id="donut-gender" width="150" height="150" viewBox="0 0 150 150"></svg>
+          <div class="legend" id="legend-gender"></div>
+        </div>
+        <details class="table-toggle"><summary>មើលជាតារាង · View data table</summary><div id="table-gender"></div></details>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>អាយុ តាមភេទ · Age group by gender</h2>
+        <p class="card-sub">ចំនួនអ្នកជំងឺក្នុងក្រុមអាយុនីមួយៗ ចែកតាមភេទ (Age bands split by gender)</p>
+        <div class="colchart" id="chart-age-gender" style="height:200px;"></div>
+        <div class="legend" style="flex-direction:row; gap:18px; margin-top:10px; justify-content:center;">
+          <div class="legend-item"><span class="legend-swatch" style="background:var(--s1)"></span>ស្រី (Female)</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:var(--s2)"></span>ប្រុស (Male)</div>
+        </div>
+        <details class="table-toggle"><summary>មើលជាតារាង · View data table</summary><div id="table-age-gender"></div></details>
+      </div>
+
+      <div class="card">
+        <h2>ប្រភេទជំងឺ · Diagnosis breakdown</h2>
+        <p class="card-sub">HTN តែមួយ / DM តែមួយ / ទាំងពីរ (Hypertension only / Diabetes only / Both)</p>
+        <div class="donut-wrap">
+          <svg id="donut-dx" width="150" height="150" viewBox="0 0 150 150"></svg>
+          <div class="legend" id="legend-dx"></div>
+        </div>
+        <details class="table-toggle"><summary>មើលជាតារាង · View data table</summary><div id="table-dx"></div></details>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:14px;">
+      <h2>ខេត្ត/រាជធានីទីលំនៅ · Residence by province</h2>
+      <p class="card-sub">ចំនួនអ្នកជំងឺក្នុងខេត្ត/រាជធានីនីមួយៗ (Patient count per province of residence)</p>
+      <div id="chart-province"></div>
+      <details class="table-toggle"><summary>មើលជាតារាង · View data table</summary><div id="table-province"></div></details>
+    </div>
+
+    <div class="card">
+      <h2>ស្រុក/ខណ្ឌទីលំនៅ កំពូល ១០ · Top 10 districts of residence</h2>
+      <p class="card-sub">ស្រុក/ខណ្ឌដែលមានអ្នកជំងឺច្រើនជាងគេ (Districts with the most patients)</p>
+      <div id="chart-district"></div>
+      <details class="table-toggle"><summary>មើលជាតារាង · View data table</summary><div id="table-district"></div></details>
+    </div>
+
+    <p class="footnote">
+      ប្រភពទិន្នន័យ៖ ឯកសារ "DM II + HTA 01-03.xlsx" (កំណត់ត្រាមកពិនិត្យ ១,១២២ ដង)។ អ្នកជំងឺម្នាក់ៗត្រូវបានរាប់តែម្ដងគត់ ដោយប្រើទិន្នន័យនៃការមកពិនិត្យចុងក្រោយបំផុត។<br/>
+      Source: "DM II + HTA 01-03.xlsx" (1,122 visit records). Each patient is counted once, using their most recent visit record.
+    </p>
+  </div>
+</div>
+
+<div class="viz-tooltip" id="tooltip"></div>
+
+<script>
+(function(){
+  var DATA = {"total_patients": 494, "total_visits": 1122, "age": {"mean": 59.0, "median": 58.0, "min": 19, "max": 88}, "gender": [{"ភេទ (Gender)": "ស្រី (Female)", "ចំនួន (Count)": 311, "ភាគរយ (%)": 63.0}, {"ភេទ (Gender)": "ប្រុស (Male)", "ចំនួន (Count)": 183, "ភាគរយ (%)": 37.0}], "age_groups": [{"ក្រុមអាយុ (Age group)": "19-29", "ចំនួន (Count)": 6, "ភាគរយ (%)": 1.2}, {"ក្រុមអាយុ (Age group)": "30-39", "ចំនួន (Count)": 20, "ភាគរយ (%)": 4.0}, {"ក្រុមអាយុ (Age group)": "40-49", "ចំនួន (Count)": 76, "ភាគរយ (%)": 15.4}, {"ក្រុមអាយុ (Age group)": "50-59", "ចំនួន (Count)": 164, "ភាគរយ (%)": 33.2}, {"ក្រុមអាយុ (Age group)": "60-69", "ចំនួន (Count)": 133, "ភាគរយ (%)": 26.9}, {"ក្រុមអាយុ (Age group)": "70-79", "ចំនួន (Count)": 79, "ភាគរយ (%)": 16.0}, {"ក្រុមអាយុ (Age group)": "80+", "ចំនួន (Count)": 16, "ភាគរយ (%)": 3.2}], "age_gender": [{"ក្រុមអាយុ (Age group)": "19-29", "ស្រី (Female)": 5, "ប្រុស (Male)": 1}, {"ក្រុមអាយុ (Age group)": "30-39", "ស្រី (Female)": 14, "ប្រុស (Male)": 6}, {"ក្រុមអាយុ (Age group)": "40-49", "ស្រី (Female)": 55, "ប្រុស (Male)": 21}, {"ក្រុមអាយុ (Age group)": "50-59", "ស្រី (Female)": 101, "ប្រុស (Male)": 63}, {"ក្រុមអាយុ (Age group)": "60-69", "ស្រី (Female)": 85, "ប្រុស (Male)": 48}, {"ក្រុមអាយុ (Age group)": "70-79", "ស្រី (Female)": 49, "ប្រុស (Male)": 30}, {"ក្រុមអាយុ (Age group)": "80+", "ស្រី (Female)": 2, "ប្រុស (Male)": 14}], "provinces": [{"ខេត្ត/រាជធានី (Province)": "កណ្ដាល", "ចំនួន (Count)": 371, "ភាគរយ (%)": 75.1}, {"ខេត្ត/រាជធានី (Province)": "តាកែវ", "ចំនួន (Count)": 89, "ភាគរយ (%)": 18.0}, {"ខេត្ត/រាជធានី (Province)": "ភ្នំពេញ", "ចំនួន (Count)": 22, "ភាគរយ (%)": 4.5}, {"ខេត្ត/រាជធានី (Province)": "សៀមរាប", "ចំនួន (Count)": 2, "ភាគរយ (%)": 0.4}, {"ខេត្ត/រាជធានី (Province)": "កំពង់ស្ពឺ", "ចំនួន (Count)": 2, "ភាគរយ (%)": 0.4}, {"ខេត្ត/រាជធានី (Province)": "បន្ទាយមានជ័យ", "ចំនួន (Count)": 2, "ភាគរយ (%)": 0.4}, {"ខេត្ត/រាជធានី (Province)": "ក្រចេះ", "ចំនួន (Count)": 1, "ភាគរយ (%)": 0.2}, {"ខេត្ត/រាជធានី (Province)": "កំពង់ធំ", "ចំនួន (Count)": 1, "ភាគរយ (%)": 0.2}, {"ខេត្ត/រាជធានី (Province)": "ព្រះវិហារ", "ចំនួន (Count)": 1, "ភាគរយ (%)": 0.2}, {"ខេត្ត/រាជធានី (Province)": "ត្បូងឃ្មុំ", "ចំនួន (Count)": 1, "ភាគរយ (%)": 0.2}, {"ខេត្ត/រាជធានី (Province)": "បាត់ដំបង", "ចំនួន (Count)": 1, "ភាគរយ (%)": 0.2}, {"ខេត្ត/រាជធានី (Province)": "ព្រៃវែង", "ចំនួន (Count)": 1, "ភាគរយ (%)": 0.2}], "districts": [{"ស្រុក/ខណ្ឌ/ក្រុង (District)": "កោះធំ", "ចំនួន (Count)": 200, "ភាគរយ (%)": 40.5}, {"ស្រុក/ខណ្ឌ/ក្រុង (District)": "ស្អាង", "ចំនួន (Count)": 82, "ភាគរយ (%)": 16.6}, {"ស្រុក/ខណ្ឌ/ក្រុង (District)": "ព្រៃកប្បាស", "ចំនួន (Count)": 76, "ភាគរយ (%)": 15.4}, {"ស្រុក/ខណ្ឌ/ក្រុង (District)": "សំពៅពូន", "ចំនួន (Count)": 69, "ភាគរយ (%)": 14.0}, {"ស្រុក/ខណ្ឌ/ក្រុង (District)": "លើកដែក", "ចំនួន (Count)": 15, "ភាគរយ (%)": 3.0}, {"ស្រុក/ខណ្ឌ/ក្រុង (District)": "ទួលគោក", "ចំនួន (Count)": 11, "ភាគរយ (%)": 2.2}, {"ស្រុក/ខណ្ឌ/ក្រុង (District)": "សំរោង", "ចំនួន (Count)": 6, "ភាគរយ (%)": 1.2}, {"ស្រុក/ខណ្ឌ/ក្រុង (District)": "បាទី", "ចំនួន (Count)": 4, "ភាគរយ (%)": 0.8}, {"ស្រុក/ខណ្ឌ/ក្រុង (District)": "តាខ្មៅ", "ចំនួន (Count)": 4, "ភាគរយ (%)": 0.8}, {"ស្រុក/ខណ្ឌ/ក្រុង (District)": "ពោធិ៍សែនជ័យ", "ចំនួន (Count)": 3, "ភាគរយ (%)": 0.6}, {"ស្រុក/ខណ្ឌ/ក្រុង (District)": "ដូនពេញ", "ចំនួន (Count)": 3, "ភាគរយ (%)": 0.6}, {"ស្រុក/ខណ្ឌ/ក្រុង (District)": "អង្គរបូរី", "ចំនួន (Count)": 3, "ភាគរយ (%)": 0.6}, {"ស្រុក/ខណ្ឌ/ក្រុង (District)": "មានជ័យ", "ចំនួន (Count)": 2, "ភាគរយ (%)": 0.4}, {"ស្រុក/ខណ្ឌ/ក្រុង (District)": "សៀមរាប", "ចំនួន (Count)": 2, "ភាគរយ (%)": 0.4}, {"ស្រុក/ខណ្ឌ/ក្រុង (District)": "អូរគ្រៀងសែនជ័យ", "ចំនួន (Count)": 1, "ភាគរយ (%)": 0.2}], "communes": [{"ឃុំ/សង្កាត់ (Commune)": "ព្រែកថ្មី", "ចំនួន (Count)": 102, "ភាគរយ (%)": 20.6}, {"ឃុំ/សង្កាត់ (Commune)": "ព្រែកអំបិល", "ចំនួន (Count)": 34, "ភាគរយ (%)": 6.9}, {"ឃុំ/សង្កាត់ (Commune)": "កំពង់កុង", "ចំនួន (Count)": 30, "ភាគរយ (%)": 6.1}, {"ឃុំ/សង្កាត់ (Commune)": "កោះធំ ‹ខ›", "ចំនួន (Count)": 22, "ភាគរយ (%)": 4.5}, {"ឃុំ/សង្កាត់ (Commune)": "ខ្ពប", "ចំនួន (Count)": 22, "ភាគរយ (%)": 4.5}, {"ឃុំ/សង្កាត់ (Commune)": "ព្រែកស្ដី", "ចំនួន (Count)": 21, "ភាគរយ (%)": 4.3}, {"ឃុំ/សង្កាត់ (Commune)": "ពោធិ៍បាន", "ចំនួន (Count)": 20, "ភាគរយ (%)": 4.0}, {"ឃុំ/សង្កាត់ (Commune)": "សំពៅពូន", "ចំនួន (Count)": 20, "ភាគរយ (%)": 4.0}, {"ឃុំ/សង្កាត់ (Commune)": "ឈើខ្មៅ", "ចំនួន (Count)": 15, "ភាគរយ (%)": 3.0}, {"ឃុំ/សង្កាត់ (Commune)": "លើកដែក", "ចំនួន (Count)": 14, "ភាគរយ (%)": 2.8}, {"ឃុំ/សង្កាត់ (Commune)": "កំពង់រាប", "ចំនួន (Count)": 14, "ភាគរយ (%)": 2.8}, {"ឃុំ/សង្កាត់ (Commune)": "កោះធំ ‹ក›", "ចំនួន (Count)": 13, "ភាគរយ (%)": 2.6}, {"ឃុំ/សង្កាត់ (Commune)": "ចំប៉ា", "ចំនួន (Count)": 12, "ភាគរយ (%)": 2.4}, {"ឃុំ/សង្កាត់ (Commune)": "ព្រៃល្វា", "ចំនួន (Count)": 11, "ភាគរយ (%)": 2.2}, {"ឃុំ/សង្កាត់ (Commune)": "បានកាម", "ចំនួន (Count)": 11, "ភាគរយ (%)": 2.2}], "villages": [{"ភូមិ (Village)": "ព្រែកថ្មី", "ចំនួន (Count)": 23, "ភាគរយ (%)": 4.7}, {"ភូមិ (Village)": "ចាមលើ", "ចំនួន (Count)": 14, "ភាគរយ (%)": 2.8}, {"ភូមិ (Village)": "ចាមក្រោម", "ចំនួន (Count)": 13, "ភាគរយ (%)": 2.6}, {"ភូមិ (Village)": "ភូមិ ១", "ចំនួន (Count)": 12, "ភាគរយ (%)": 2.4}, {"ភូមិ (Village)": "ព្រែកតាហ៊ីង", "ចំនួន (Count)": 11, "ភាគរយ (%)": 2.2}, {"ភូមិ (Village)": "កំពង់ស្វាយកណ្ដាល", "ចំនួន (Count)": 11, "ភាគរយ (%)": 2.2}, {"ភូមិ (Village)": "ស្វាយតាមេឃ", "ចំនួន (Count)": 9, "ភាគរយ (%)": 1.8}, {"ភូមិ (Village)": "កំពង់ស្វាយលើ", "ចំនួន (Count)": 9, "ភាគរយ (%)": 1.8}, {"ភូមិ (Village)": "ព្រែកហង់", "ចំនួន (Count)": 8, "ភាគរយ (%)": 1.6}, {"ភូមិ (Village)": "ព្រែកតាដួង", "ចំនួន (Count)": 8, "ភាគរយ (%)": 1.6}, {"ភូមិ (Village)": "ថ្នល់បត់", "ចំនួន (Count)": 8, "ភាគរយ (%)": 1.6}, {"ភូមិ (Village)": "កំពង់សំបួរក្រោម", "ចំនួន (Count)": 7, "ភាគរយ (%)": 1.4}, {"ភូមិ (Village)": "ព្រៃល្វាកើត", "ចំនួន (Count)": 7, "ភាគរយ (%)": 1.4}, {"ភូមិ (Village)": "ព្រែកបិ", "ចំនួន (Count)": 6, "ភាគរយ (%)": 1.2}, {"ភូមិ (Village)": "ក្បាលកោះ", "ចំនួន (Count)": 6, "ភាគរយ (%)": 1.2}], "diagnosis": [{"ប្រភេទជំងឺ (Diagnosis group)": "សម្ពាធឈាមតែមួយ (HTN only)", "ចំនួន (Count)": 244, "ភាគរយ (%)": 49.4}, {"ប្រភេទជំងឺ (Diagnosis group)": "ទឹកនោមផ្អែមតែមួយ (DM only)", "ចំនួន (Count)": 93, "ភាគរយ (%)": 18.8}, {"ប្រភេទជំងឺ (Diagnosis group)": "ទាំងសម្ពាធឈាម និងទឹកនោមផ្អែម (HTN + DM)", "ចំនួន (Count)": 156, "ភាគរយ (%)": 31.6}, {"ប្រភេទជំងឺ (Diagnosis group)": "ផ្សេងៗ (Other)", "ចំនួន (Count)": 1, "ភាគរយ (%)": 0.2}]};
+
+  var tooltip = document.getElementById('tooltip');
+  function showTip(evt, title, rows){
+    tooltip.innerHTML = '';
+    var t = document.createElement('div'); t.className = 'tt-title'; t.textContent = title;
+    tooltip.appendChild(t);
+    rows.forEach(function(r){
+      var row = document.createElement('div'); row.className = 'tt-row';
+      var s = document.createElement('span'); s.textContent = r[0];
+      var b = document.createElement('b'); b.textContent = r[1];
+      row.appendChild(s); row.appendChild(b);
+      tooltip.appendChild(row);
+    });
+    tooltip.classList.add('show');
+    moveTip(evt);
+  }
+  function moveTip(evt){
+    var x = evt.clientX, y = evt.clientY;
+    var pad = 14;
+    var tw = tooltip.offsetWidth || 160, th = tooltip.offsetHeight || 50;
+    var left = x + pad, top = y + pad;
+    if (left + tw > window.innerWidth) left = x - tw - pad;
+    if (top + th > window.innerHeight) top = y - th - pad;
+    tooltip.style.left = left + 'px';
+    tooltip.style.top = top + 'px';
+  }
+  function hideTip(){ tooltip.classList.remove('show'); }
+
+  function fmt(n){ return n.toLocaleString('en-US'); }
+
+  // ---------- KPIs ----------
+  document.getElementById('kpi-patients').textContent = fmt(DATA.total_patients);
+  document.getElementById('kpi-visits-sub').textContent = fmt(DATA.total_visits) + ' ដងមកពិនិត្យ · visit records';
+  document.getElementById('kpi-age').textContent = DATA.age.mean.toFixed(1);
+  document.getElementById('kpi-age-sub').textContent = 'អាយុ ' + DATA.age.min + '–' + DATA.age.max + ' ឆ្នាំ · years range';
+  var femaleRow = DATA.gender.find(function(g){ return g['ភេទ (Gender)'].indexOf('ស្រី') === 0; });
+  document.getElementById('kpi-female').textContent = femaleRow['ភាគរយ (%)'] + '%';
+  document.getElementById('kpi-female-sub').textContent = fmt(femaleRow['ចំនួន (Count)']) + ' នាក់ · patients';
+  document.getElementById('kpi-provinces').textContent = DATA.provinces.length;
+  document.getElementById('kpi-provinces-sub').textContent = 'ខេត្ត/រាជធានី · provinces';
+
+  // ---------- Age column chart ----------
+  (function(){
+    var el = document.getElementById('chart-age');
+    var max = Math.max.apply(null, DATA.age_groups.map(function(d){ return d['ចំនួន (Count)']; }));
+    DATA.age_groups.forEach(function(d){
+      var count = d['ចំនួន (Count)'], label = d['ក្រុមអាយុ (Age group)'], pct = d['ភាគរយ (%)'];
+      var item = document.createElement('div'); item.className = 'col-item';
+      var cap = document.createElement('div'); cap.className = 'col-cap'; cap.textContent = fmt(count);
+      var bar = document.createElement('div'); bar.className = 'col-bar';
+      bar.style.height = Math.max(4, (count / max) * 100) + '%';
+      bar.tabIndex = 0;
+      bar.addEventListener('pointermove', function(e){ showTip(e, label + ' ឆ្នាំ', [['អ្នកជំងឺ · Patients', fmt(count)], ['ភាគរយ · Share', pct + '%']]); });
+      bar.addEventListener('pointerleave', hideTip);
+      bar.addEventListener('focus', function(e){ showTip(e, label + ' ឆ្នាំ', [['អ្នកជំងឺ · Patients', fmt(count)], ['ភាគរយ · Share', pct + '%']]); });
+      bar.addEventListener('blur', hideTip);
+      var lbl = document.createElement('div'); lbl.className = 'col-label'; lbl.textContent = label;
+      item.appendChild(cap); item.appendChild(bar); item.appendChild(lbl);
+      el.appendChild(item);
+    });
+    renderTable('table-age', ['ក្រុមអាយុ (Age group)', 'ចំនួន (Count)', 'ភាគរយ (%)'], DATA.age_groups);
+  })();
+
+  // ---------- Age x gender grouped columns ----------
+  (function(){
+    var el = document.getElementById('chart-age-gender');
+    var max = Math.max.apply(null, DATA.age_gender.map(function(d){ return Math.max(d['ស្រី (Female)'], d['ប្រុស (Male)']); }));
+    DATA.age_gender.forEach(function(d){
+      var label = d['ក្រុមអាយុ (Age group)'], f = d['ស្រី (Female)'], m = d['ប្រុស (Male)'];
+      var item = document.createElement('div'); item.className = 'col-item';
+      var group = document.createElement('div'); group.className = 'col-group';
+      [['ស្រី (Female)', f, 's1'], ['ប្រុស (Male)', m, 's2']].forEach(function(pair){
+        var bar = document.createElement('div'); bar.className = 'col-bar';
+        bar.style.background = 'var(--' + pair[2] + ')';
+        bar.style.height = Math.max(3, (pair[1] / max) * 100) + '%';
+        bar.tabIndex = 0;
+        bar.addEventListener('pointermove', function(e){ showTip(e, label + ' ឆ្នាំ · ' + pair[0], [['អ្នកជំងឺ · Patients', fmt(pair[1])]]); });
+        bar.addEventListener('pointerleave', hideTip);
+        bar.addEventListener('focus', function(e){ showTip(e, label + ' ឆ្នាំ · ' + pair[0], [['អ្នកជំងឺ · Patients', fmt(pair[1])]]); });
+        bar.addEventListener('blur', hideTip);
+        group.appendChild(bar);
+      });
+      var lbl = document.createElement('div'); lbl.className = 'col-label'; lbl.textContent = label;
+      item.appendChild(group); item.appendChild(lbl);
+      el.appendChild(item);
+    });
+    renderTable('table-age-gender', ['ក្រុមអាយុ (Age group)', 'ស្រី (Female)', 'ប្រុស (Male)'], DATA.age_gender);
+  })();
+
+  // ---------- Donut helper ----------
+  function drawDonut(svgId, legendId, rows, keyField, valField, colors, centerLabel){
+    var svg = document.getElementById(svgId);
+    var total = rows.reduce(function(s, r){ return s + r[valField]; }, 0);
+    var cx = 75, cy = 75, r = 58, stroke = 22;
+    var circumference = 2 * Math.PI * r;
+    var offset = 0;
+    var ns = 'http://www.w3.org/2000/svg';
+    rows.forEach(function(row, i){
+      var val = row[valField];
+      var frac = val / total;
+      var dash = frac * circumference;
+      var gap = circumference - dash;
+      var circle = document.createElementNS(ns, 'circle');
+      circle.setAttribute('cx', cx); circle.setAttribute('cy', cy); circle.setAttribute('r', r);
+      circle.setAttribute('fill', 'none');
+      circle.setAttribute('stroke', colors[i % colors.length]);
+      circle.setAttribute('stroke-width', stroke);
+      circle.setAttribute('stroke-dasharray', dash + ' ' + gap);
+      circle.setAttribute('stroke-dashoffset', -offset);
+      circle.setAttribute('transform', 'rotate(-90 ' + cx + ' ' + cy + ')');
+      circle.style.cursor = 'pointer';
+      circle.tabIndex = 0;
+      var pct = ((val/total)*100).toFixed(1);
+      circle.addEventListener('pointermove', function(e){ showTip(e, row[keyField], [['ចំនួន · Count', fmt(val)], ['ភាគរយ · Share', pct + '%']]); });
+      circle.addEventListener('pointerleave', hideTip);
+      circle.addEventListener('focus', function(e){ showTip(e, row[keyField], [['ចំនួន · Count', fmt(val)], ['ភាគរយ · Share', pct + '%']]); });
+      circle.addEventListener('blur', hideTip);
+      svg.appendChild(circle);
+      offset += dash;
+    });
+    var t1 = document.createElementNS(ns, 'text');
+    t1.setAttribute('x', cx); t1.setAttribute('y', cy - 4); t1.setAttribute('text-anchor', 'middle');
+    t1.setAttribute('class', 'donut-center-val'); t1.textContent = fmt(total);
+    svg.appendChild(t1);
+    var t2 = document.createElementNS(ns, 'text');
+    t2.setAttribute('x', cx); t2.setAttribute('y', cy + 12); t2.setAttribute('text-anchor', 'middle');
+    t2.setAttribute('class', 'donut-center-lbl'); t2.textContent = centerLabel;
+    svg.appendChild(t2);
+
+    var legend = document.getElementById(legendId);
+    rows.forEach(function(row, i){
+      var pct = ((row[valField]/total)*100).toFixed(1);
+      var item = document.createElement('div'); item.className = 'legend-item';
+      var sw = document.createElement('span'); sw.className = 'legend-swatch'; sw.style.background = colors[i % colors.length];
+      var txt = document.createElement('span'); txt.textContent = row[keyField] + ' ';
+      var val = document.createElement('b'); val.textContent = fmt(row[valField]) + ' (' + pct + '%)';
+      item.appendChild(sw); item.appendChild(txt); item.appendChild(val);
+      legend.appendChild(item);
+    });
+  }
+
+  var colorVars = getComputedStyle(document.querySelector('.viz-root'));
+  var S1 = colorVars.getPropertyValue('--s1').trim();
+  var S2 = colorVars.getPropertyValue('--s2').trim();
+  var S3 = colorVars.getPropertyValue('--s3').trim();
+  var S4 = colorVars.getPropertyValue('--s4').trim();
+
+  drawDonut('donut-gender', 'legend-gender', DATA.gender, 'ភេទ (Gender)', 'ចំនួន (Count)', [S1, S2], 'អ្នកជំងឺ\nPatients');
+  renderTable('table-gender', ['ភេទ (Gender)', 'ចំនួន (Count)', 'ភាគរយ (%)'], DATA.gender);
+
+  drawDonut('donut-dx', 'legend-dx', DATA.diagnosis, 'ប្រភេទជំងឺ (Diagnosis group)', 'ចំនួន (Count)', [S1, S2, S3, S4], 'អ្នកជំងឺ\nPatients');
+  renderTable('table-dx', ['ប្រភេទជំងឺ (Diagnosis group)', 'ចំនួន (Count)', 'ភាគរយ (%)'], DATA.diagnosis);
+
+  // ---------- Horizontal bar helper ----------
+  function drawHBar(containerId, rows, keyField, valField, pctField, color){
+    var el = document.getElementById(containerId);
+    var max = Math.max.apply(null, rows.map(function(r){ return r[valField]; }));
+    rows.forEach(function(row){
+      var val = row[valField], label = row[keyField], pct = row[pctField];
+      var line = document.createElement('div'); line.className = 'hbar-row';
+      var lab = document.createElement('div'); lab.className = 'hlabel'; lab.textContent = label; lab.title = label;
+      var track = document.createElement('div'); track.className = 'hbar-track';
+      var fill = document.createElement('div'); fill.className = 'hbar-fill';
+      fill.style.width = Math.max(2, (val / max) * 100) + '%';
+      fill.style.background = color;
+      fill.tabIndex = 0;
+      fill.addEventListener('pointermove', function(e){ showTip(e, label, [['ចំនួន · Count', fmt(val)], ['ភាគរយ · Share', pct + '%']]); });
+      fill.addEventListener('pointerleave', hideTip);
+      fill.addEventListener('focus', function(e){ showTip(e, label, [['ចំនួន · Count', fmt(val)], ['ភាគរយ · Share', pct + '%']]); });
+      fill.addEventListener('blur', hideTip);
+      track.appendChild(fill);
+      var valEl = document.createElement('div'); valEl.className = 'hbar-val'; valEl.textContent = fmt(val);
+      line.appendChild(lab); line.appendChild(track); line.appendChild(valEl);
+      el.appendChild(line);
+    });
+  }
+
+  drawHBar('chart-province', DATA.provinces, 'ខេត្ត/រាជធានី (Province)', 'ចំនួន (Count)', 'ភាគរយ (%)', S3);
+  renderTable('table-province', ['ខេត្ត/រាជធានី (Province)', 'ចំនួន (Count)', 'ភាគរយ (%)'], DATA.provinces);
+
+  drawHBar('chart-district', DATA.districts.slice(0, 10), 'ស្រុក/ខណ្ឌ/ក្រុង (District)', 'ចំនួន (Count)', 'ភាគរយ (%)', S2);
+  renderTable('table-district', ['ស្រុក/ខណ្ឌ/ក្រុង (District)', 'ចំនួន (Count)', 'ភាគរយ (%)'], DATA.districts);
+
+  // ---------- Table renderer ----------
+  function renderTable(containerId, cols, rows){
+    var host = document.getElementById(containerId);
+    var table = document.createElement('table'); table.className = 'data-table';
+    var thead = document.createElement('thead'); var trh = document.createElement('tr');
+    cols.forEach(function(c){ var th = document.createElement('th'); th.textContent = c; trh.appendChild(th); });
+    thead.appendChild(trh); table.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    rows.forEach(function(row){
+      var tr = document.createElement('tr');
+      cols.forEach(function(c){
+        var td = document.createElement('td');
+        var v = row[c];
+        td.textContent = (typeof v === 'number') ? v.toLocaleString('en-US') : v;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    host.appendChild(table);
+  }
+})();
+</script>
+
+</body>
+</html>
